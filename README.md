@@ -19,7 +19,7 @@ Baixe o `PasswordWallet.exe` na página de [**Releases**](https://github.com/bar
   - **Recuperação:** uma chave de recuperação de 24 palavras, da lista BIP39 em português (escreva no papel e guarde em lugar seguro). Chaves antigas, de letras e números, continuam valendo.
 - Depois de uma recuperação, o app troca a chave mestra e refaz todas as credenciais.
 - Na tela **Segurança** dá para trocar a frase (e, se quiser, o arquivo-chave) sem passar pela recuperação: a chave de recuperação continua a mesma.
-- Bloqueio automático após 3 minutos sem uso, ao bloquear o Windows (Win+L) e ao suspender o computador. Se o cofre não puder ser salvo nesse momento, uma cópia cifrada vai para `Documentos\PasswordWallet` e a tela de desbloqueio avisa.
+- Bloqueio automático após 3 minutos sem uso (10 minutos na tela das 24 palavras, para dar tempo de escrever), ao bloquear o Windows (Win+L) e ao suspender o computador, em todas as telas. Se o cofre não puder ser salvo nesse momento, uma cópia cifrada vai para `Documentos\PasswordWallet` e a tela de desbloqueio avisa.
 - A área de transferência é apagada após 15 s, ao bloquear e ao fechar o programa.
 - A gravação é atômica (arquivo temporário + troca de nome) e mantém um `.bak` do estado anterior.
 

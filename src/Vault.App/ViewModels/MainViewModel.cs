@@ -6,7 +6,10 @@ namespace Vault.App.ViewModels;
 
 public partial class MainViewModel : ObservableObject, IShell
 {
+    private static readonly TimeSpan RecoveryKeyTimeout = TimeSpan.FromMinutes(10);
+
     private readonly AppServices _services;
+    private readonly IdleLockService _idle;
     private readonly HashSet<string> _unconfirmed = new(StringComparer.OrdinalIgnoreCase);
 
     public int LockCount { get; private set; }
@@ -17,6 +20,7 @@ public partial class MainViewModel : ObservableObject, IShell
     public MainViewModel(AppServices services, IdleLockService idle, SystemLockService systemLock)
     {
         _services = services;
+        _idle = idle;
         idle.Idle += () => LockNow("por inatividade");
         systemLock.Locked += () => LockNow("junto com o Windows");
         ShowStart();
@@ -93,6 +97,7 @@ public partial class MainViewModel : ObservableObject, IShell
     {
         var previous = CurrentViewModel;
         CurrentViewModel = next;
+        _idle.UseTimeout(next is ShowRecoveryKeyViewModel ? RecoveryKeyTimeout : null);
         (previous as IDisposable)?.Dispose();
     }
 }
