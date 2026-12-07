@@ -14,11 +14,11 @@ public static class AppPaths
         return Path.Combine(folder, Keyfile.FileName);
     }
 
-    public static string NextFreeVaultPath()
+    public static string NextFreeVaultPath(string name = "meu-cofre")
     {
-        var path = Path.Combine(DefaultFolder, "meu-cofre.vault");
+        var path = Path.Combine(DefaultFolder, $"{name}.vault");
         for (var i = 2; File.Exists(path); i++)
-            path = Path.Combine(DefaultFolder, $"meu-cofre-{i}.vault");
+            path = Path.Combine(DefaultFolder, $"{name}-{i}.vault");
         return path;
     }
 }

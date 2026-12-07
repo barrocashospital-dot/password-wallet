@@ -37,13 +37,13 @@ public partial class UnlockViewModel : ObservableObject
             ? "Arquivo-chave não encontrado. Insira o pendrive ou escolha o arquivo."
             : $"Arquivo-chave: {KeyfilePath}";
 
-    public UnlockViewModel(IShell shell, AppServices services, string vaultPath, string? notice = null)
+    public UnlockViewModel(IShell shell, AppServices services, string vaultPath, string? notice = null, string? keyfilePath = null)
     {
         _shell = shell;
         _services = services;
         VaultPath = vaultPath;
         Notice = notice ?? "";
-        KeyfilePath = services.Keyfiles.FindKeyfile() ?? "";
+        KeyfilePath = keyfilePath ?? services.Keyfiles.FindKeyfile() ?? "";
     }
 
     [RelayCommand]

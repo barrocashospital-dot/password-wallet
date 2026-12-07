@@ -31,6 +31,13 @@
                         </DoubleAnimation.EasingFunction>
                     </DoubleAnimation>
 
+                    <DoubleAnimation Storyboard.TargetName="Button4" Storyboard.TargetProperty="Opacity" From="0" To="1" BeginTime="0:0:0.84" Duration="0:0:0.45"/>
+                    <DoubleAnimation Storyboard.TargetName="Shift4" Storyboard.TargetProperty="Y" From="18" To="0" BeginTime="0:0:0.84" Duration="0:0:0.5">
+                        <DoubleAnimation.EasingFunction>
+                            <CubicEase EasingMode="EaseOut"/>
+                        </DoubleAnimation.EasingFunction>
+                    </DoubleAnimation>
+
                     <DoubleAnimation Storyboard.TargetName="Button3" Storyboard.TargetProperty="Opacity" From="0" To="1" BeginTime="0:0:0.71" Duration="0:0:0.45"/>
                     <DoubleAnimation Storyboard.TargetName="Shift3" Storyboard.TargetProperty="Y" From="18" To="0" BeginTime="0:0:0.71" Duration="0:0:0.5">
                         <DoubleAnimation.EasingFunction>
@@ -55,7 +62,7 @@
     </UserControl.Triggers>
 
     <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Width="340">
-        <Grid x:Name="Logo" Width="330" HorizontalAlignment="Center" RenderTransformOrigin="0.5,0.5">
+        <Grid x:Name="Logo" Width="285" HorizontalAlignment="Center" RenderTransformOrigin="0.5,0.5">
             <Grid.RenderTransform>
                 <ScaleTransform x:Name="LogoScale" ScaleX="1" ScaleY="1"/>
             </Grid.RenderTransform>
@@ -87,5 +94,11 @@
                 <TranslateTransform x:Name="Shift3" Y="18"/>
             </Button.RenderTransform>
         </Button>
+        <Button x:Name="Button4" Content="Trazer cofre de um pendrive" Command="{Binding BringVaultCommand}" Margin="0,4" Opacity="0">
+            <Button.RenderTransform>
+                <TranslateTransform x:Name="Shift4" Y="18"/>
+            </Button.RenderTransform>
+        </Button>
+        <TextBlock Text="{Binding Error}" Style="{StaticResource ErrorText}"/>
     </StackPanel>
 </UserControl>

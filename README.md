@@ -29,7 +29,7 @@ Tema escuro, com uma chuva de letras (o alfabeto do Base32) no fundo que fica az
 
 | Tela | Para quê |
 |---|---|
-| Início | Criar, abrir ou recuperar um cofre |
+| Início | Criar, abrir ou recuperar um cofre, ou trazer para o computador um cofre que está num pendrive |
 | Criar cofre | Frase, arquivo-chave no pendrive e local do cofre |
 | Chave de recuperação | 24 palavras numeradas, mostradas uma vez; é preciso digitá-las de volta (bastam as 4 primeiras letras de cada) |
 | Desbloquear | Pendrive achado sozinho + frase |
@@ -40,7 +40,7 @@ Tema escuro, com uma chuva de letras (o alfabeto do Base32) no fundo que fica az
 ## Estrutura
 
 - `src/Vault.Core`  — criptografia, slots, formato do arquivo, armazenamento (sem interface)
-- `tests/Vault.Tests` — testes do Core (202 testes)
+- `tests/Vault.Tests` — testes do Core (208 testes)
 - `src/Vault.App`   — janela WPF (MVVM com CommunityToolkit.Mvvm)
 - `design/logo.svg` — a logo em vetor (o ícone: chuva de letras com a fechadura)
 

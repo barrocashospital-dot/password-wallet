@@ -30,8 +30,8 @@ public partial class MainViewModel : ObservableObject, IShell
 
     public void ShowCreate() => Navigate(new CreateVaultViewModel(this, _services));
 
-    public void ShowUnlock(string vaultPath, string? notice = null) =>
-        Navigate(new UnlockViewModel(this, _services, vaultPath, notice));
+    public void ShowUnlock(string vaultPath, string? notice = null, string? keyfilePath = null) =>
+        Navigate(new UnlockViewModel(this, _services, vaultPath, notice, keyfilePath));
 
     public void ShowRecover() => Navigate(new RecoverViewModel(this, _services));
 
