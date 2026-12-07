@@ -74,7 +74,8 @@ public partial class StartViewModel : ObservableObject
 
             _shell.ShowUnlock(destination,
                 $"Cofre copiado para este computador: {destination}. Agora são duas cópias, e o que mudar numa não aparece na outra. " +
-                "Depois de conferir que abre, apague a cópia do pendrive: ela continua abrindo com as credenciais de hoje, mesmo que você troque depois.",
+                $"Depois de conferir que abre, você pode apagar do pendrive SÓ o arquivo {Path.GetFileName(source)}: ele continua abrindo com as credenciais de hoje. " +
+                $"NÃO apague o {Keyfile.FileName} nem formate o pendrive: é o arquivo-chave que abre o cofre.",
                 keyfile);
         }
         catch (CorruptVaultException)
