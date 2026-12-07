@@ -1,13 +1,18 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Vault.App.Services;
+using Vault.Core;
 using Vault.Core.Crypto;
 
 namespace Vault.App.ViewModels;
 
-public partial class ShowRecoveryKeyViewModel : ObservableObject
+public partial class ShowRecoveryKeyViewModel : ObservableObject, IDisposable
 {
     private readonly Action _onConfirmed;
+    private readonly VaultSession? _session;
+    private bool _confirmed;
+
+    public string VaultPath { get; }
     private readonly IClipboardService _clipboard;
 
     public string KeyText { get; }
@@ -38,8 +43,11 @@ public partial class ShowRecoveryKeyViewModel : ObservableObject
 
     public bool HasNotice => Notice.Length > 0;
 
-    public ShowRecoveryKeyViewModel(string keyText, Action onConfirmed, IClipboardService clipboard, string? notice = null)
+    public ShowRecoveryKeyViewModel(string keyText, string vaultPath, VaultSession? session, Action onConfirmed,
+        IClipboardService clipboard, string? notice = null)
     {
+        VaultPath = vaultPath;
+        _session = session;
         Notice = notice ?? "";
         _clipboard = clipboard;
         KeyText = keyText;
@@ -57,7 +65,16 @@ public partial class ShowRecoveryKeyViewModel : ObservableObject
     }
 
     [RelayCommand(CanExecute = nameof(CanContinue))]
-    private void Continue() => _onConfirmed();
+    private void Continue()
+    {
+        _confirmed = true;
+        _onConfirmed();
+    }
+
+    public void Dispose()
+    {
+        if (!_confirmed) _session?.Dispose();
+    }
 
     private bool CanContinue() =>
         RecoveryKey.TryParse(TypedBack, out var typed) &&

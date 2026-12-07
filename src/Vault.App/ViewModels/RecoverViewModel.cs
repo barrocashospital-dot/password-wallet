@@ -111,7 +111,14 @@ public partial class RecoverViewModel : ObservableObject, IDisposable
         {
             var path = VaultPath;
             var key = RecoveryKeyText;
-            Session = await Task.Run(() => VaultSession.OpenWithRecovery(VaultStorage.Load(path), key));
+            var locksBefore = _shell.LockCount;
+            var opened = await Task.Run(() => VaultSession.OpenWithRecovery(VaultStorage.Load(path), key));
+            if (_shell.LockCount != locksBefore)
+            {
+                opened.Dispose();
+                return;
+            }
+            Session = opened;
         }
         catch (WrongCredentialsException)
         {
@@ -163,6 +170,7 @@ public partial class RecoverViewModel : ObservableObject, IDisposable
         }
 
         IsBusy = true;
+        var locksBefore = _shell.LockCount;
         try
         {
             var pass = NewPassphrase;
@@ -177,7 +185,13 @@ public partial class RecoverViewModel : ObservableObject, IDisposable
             }));
 
             Session = null;
-            _shell.ShowRecoveryKey(newRecovery, () => _shell.ShowVault(session, vaultPath), notice);
+            if (_shell.LockCount != locksBefore)
+            {
+                session.Dispose();
+                _shell.RecoveryKeyNotShown(vaultPath, notice);
+                return;
+            }
+            _shell.ShowRecoveryKey(newRecovery, vaultPath, session, () => _shell.ShowVault(session, vaultPath), notice);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -190,10 +204,14 @@ public partial class RecoverViewModel : ObservableObject, IDisposable
         finally
         {
             IsBusy = false;
+            if (_shell.LockCount != locksBefore) Session?.Dispose();
         }
     }
 
     private bool CanRun() => !IsBusy;
 
-    public void Dispose() => Session?.Dispose();
+    public void Dispose()
+    {
+        if (!IsBusy) Session?.Dispose();
+    }
 }

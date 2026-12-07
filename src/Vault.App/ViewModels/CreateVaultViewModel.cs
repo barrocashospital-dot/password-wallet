@@ -126,6 +126,7 @@ public partial class CreateVaultViewModel : ObservableObject
             var pass = Passphrase;
             var keyfilePath = KeyfilePath;
             var vaultPath = VaultPath;
+            var locksBefore = _shell.LockCount;
 
             var (session, recovery) = await Task.Run(() =>
             {
@@ -150,7 +151,13 @@ public partial class CreateVaultViewModel : ObservableObject
 
             Passphrase = "";
             Confirmation = "";
-            _shell.ShowRecoveryKey(recovery, () => _shell.ShowVault(session, vaultPath));
+            if (_shell.LockCount != locksBefore)
+            {
+                session.Dispose();
+                _shell.RecoveryKeyNotShown(vaultPath);
+                return;
+            }
+            _shell.ShowRecoveryKey(recovery, vaultPath, session, () => _shell.ShowVault(session, vaultPath));
         }
         catch (WrongCredentialsException)
         {

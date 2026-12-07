@@ -173,8 +173,9 @@
                     <TextBlock Text="{Binding NewKeyfileWarning}" Foreground="{StaticResource OrangeBrush}" TextWrapping="Wrap"/>
                     <TextBlock Text="{Binding NewKeyfilePath}" Style="{StaticResource Hint}"/>
                 </StackPanel>
+                <CheckBox Content="Trocar também a chave mestra (gera 24 palavras novas)" IsChecked="{Binding AlsoRotateKey}" Margin="0,10,0,0"/>
                 <TextBlock Style="{StaticResource Hint}" Margin="0,8,0,0"
-                           Text="A chave de recuperação continua a mesma. Se o pendrive foi perdido ou roubado, use Recuperar cofre na tela inicial: ela troca também a chave mestra. O arquivo .bak continua abrindo com as credenciais antigas."/>
+                           Text="Sem marcar, a chave de recuperação continua a mesma, mas quem tiver as credenciais antigas e uma cópia antiga do cofre consegue ler também o atual. Pendrive perdido ou frase vazada: marque a opção."/>
                 <Button Content="Trocar credenciais" Command="{Binding ChangeCredentialsCommand}" Style="{StaticResource PrimaryButton}"
                         HorizontalAlignment="Left" Margin="0,10,0,0"/>
 
@@ -189,6 +190,11 @@
                 <TextBlock Text="{Binding BackupWarning}" Foreground="{StaticResource OrangeBrush}" TextWrapping="Wrap"/>
                 <TextBlock Text="{Binding BackupKeyfilePath}" Style="{StaticResource Hint}"/>
                 <Button Content="Cadastrar pendrive reserva" Command="{Binding AddBackupCommand}" Style="{StaticResource PrimaryButton}"
+                        HorizontalAlignment="Left" Margin="0,10,0,0"/>
+
+                <TextBlock Text="Chave de recuperação" FontWeight="SemiBold" FontSize="15" Margin="0,22,0,0"/>
+                <TextBlock Style="{StaticResource Hint}" Text="Perdeu as 24 palavras ou alguém as viu? Gere outras. Preencha a frase e o arquivo-chave atuais no topo."/>
+                <Button Content="Gerar nova chave de recuperação" Command="{Binding NewRecoveryKeyCommand}"
                         HorizontalAlignment="Left" Margin="0,10,0,0"/>
             </StackPanel>
         </ScrollViewer>

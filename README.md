@@ -40,7 +40,7 @@ Tema escuro, com uma chuva de letras (o alfabeto do Base32) no fundo que fica az
 ## Estrutura
 
 - `src/Vault.Core`  — criptografia, slots, formato do arquivo, armazenamento (sem interface)
-- `tests/Vault.Tests` — testes do Core (195 testes)
+- `tests/Vault.Tests` — testes do Core (202 testes)
 - `src/Vault.App`   — janela WPF (MVVM com CommunityToolkit.Mvvm)
 - `design/logo.svg` — a logo em vetor (o ícone: chuva de letras com a fechadura)
 
@@ -70,7 +70,7 @@ Para trazer senhas de outro lugar, exporte-as em CSV pelo Chrome, Edge, Firefox,
 - `string` do .NET não pode ser apagada da memória com garantia; o app mitiga com bloqueio por inatividade.
 - O arquivo-chave só protege como segundo fator se ficar **fora do computador**. O app avisa quando o disco escolhido é fixo ou é o do sistema. Sem pendrive (para testar), o padrão é `Documentos\PasswordWallet`.
 - O `.bak` guarda o estado **anterior** e continua abrindo com as credenciais anteriores; o mesmo vale para o `vault.keyfile.old` que uma recuperação deixa no lugar do arquivo-chave trocado. Depois de uma recuperação por roubo do pendrive, apague os dois.
-- Trocar a frase pela tela Segurança mantém a mesma chave mestra: quem tiver uma cópia antiga do cofre e as credenciais antigas ainda consegue abrir essa cópia. Se o pendrive foi perdido ou roubado, use **Recuperar cofre**, que troca também a chave mestra.
+- Trocar a frase pela tela Segurança, sem marcar a opção, mantém a mesma chave mestra: quem tiver uma cópia antiga do cofre e as credenciais antigas consegue ler **também o cofre atual**. Se o pendrive foi perdido ou a frase vazou, marque **Trocar também a chave mestra** (ou use **Recuperar cofre**) e apague as cópias antigas.
 - O projeto não foi auditado por terceiros. Mantenha **backup** do `.vault`, do pendrive e da chave de recuperação.
 
 ## Ideias futuras

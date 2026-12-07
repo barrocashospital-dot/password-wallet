@@ -217,7 +217,14 @@ public partial class VaultViewModel : ObservableObject, IDisposable
     {
         SaveIfDirty();
         if (IsDirty) return;
-        Security = new SecurityViewModel(_services, _session, _vaultPath, CloseSecurity);
+        Security = new SecurityViewModel(_shell, _services, _session, _vaultPath, CloseSecurity);
+    }
+
+    public void OfferNewRecoveryKey()
+    {
+        OpenSecurity();
+        if (Security is not null)
+            Security.Error = "Sua chave de recuperação não foi confirmada. Gere uma nova no fim desta tela.";
     }
 
     private void CloseSecurity()

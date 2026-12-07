@@ -11,6 +11,8 @@ public sealed class VaultSession : IDisposable
 {
     private byte[]? _dek;
 
+    private readonly object _gate = new();
+
     private readonly VaultFile _file;
 
     public List<Entry> Entries { get; }
@@ -65,82 +67,134 @@ public sealed class VaultSession : IDisposable
 
     public byte[] Save()
     {
-        RequireUnlocked();
-        var json = JsonSerializer.SerializeToUtf8Bytes(Entries);
-        try
+        lock (_gate)
         {
-            var box = AesGcmCipher.Encrypt(_dek!, json, FormatInfo.Aad("data"));
-            _file.Data = new SealedData { Nonce = box.Nonce, Ciphertext = box.Ciphertext };
-            return _file.ToBytes();
-        }
-        finally
-        {
-            CryptographicOperations.ZeroMemory(json);
+            RequireUnlocked();
+            var json = JsonSerializer.SerializeToUtf8Bytes(Entries);
+            try
+            {
+                var box = AesGcmCipher.Encrypt(_dek!, json, FormatInfo.Aad("data"));
+                _file.Data = new SealedData { Nonce = box.Nonce, Ciphertext = box.Ciphertext };
+                return _file.ToBytes();
+            }
+            finally
+            {
+                CryptographicOperations.ZeroMemory(json);
+            }
         }
     }
 
     public string Rekey(string passphrase, byte[] newKeyfile, Argon2Params? kdf = null)
     {
-        RequireUnlocked();
+        lock (_gate)
+        {
+            RequireUnlocked();
 
-        PassphrasePolicy.Validate(passphrase);
+            PassphrasePolicy.Validate(passphrase);
 
-        CryptographicOperations.ZeroMemory(_dek!);
+            CryptographicOperations.ZeroMemory(_dek!);
 
-        _dek = SecureRandom.Bytes(32);
+            _dek = SecureRandom.Bytes(32);
 
-        return BuildSlots(passphrase, newKeyfile, kdf ?? Argon2Params.Default);
+            return BuildSlots(passphrase, newKeyfile, kdf ?? Argon2Params.Default);
+        }
     }
 
     public bool VerifyCredentials(string passphrase, byte[] keyfile)
     {
-        RequireUnlocked();
-        var dek = TryOpenPassphraseSlots(_file, passphrase, keyfile);
-        if (dek is null) return false;
-        try
+        lock (_gate)
         {
-            return CryptographicOperations.FixedTimeEquals(dek, _dek);
-        }
-        finally
-        {
-            CryptographicOperations.ZeroMemory(dek);
+            RequireUnlocked();
+            var dek = TryOpenPassphraseSlots(_file, passphrase, keyfile);
+            if (dek is null) return false;
+            try
+            {
+                return CryptographicOperations.FixedTimeEquals(dek, _dek);
+            }
+            finally
+            {
+                CryptographicOperations.ZeroMemory(dek);
+            }
         }
     }
 
     public void ChangeCredentials(string currentPassphrase, byte[] currentKeyfile, string newPassphrase, byte[] newKeyfile,
         Action<byte[]> persist, Argon2Params? kdf = null)
     {
-        RequireUnlocked();
-        PassphrasePolicy.Validate(newPassphrase);
-        RequireCredentials(currentPassphrase, currentKeyfile);
+        lock (_gate)
+        {
+            RequireUnlocked();
+            PassphrasePolicy.Validate(newPassphrase);
+            RequireCredentials(currentPassphrase, currentKeyfile);
 
-        var slots = new List<KeySlot> { KeySlots.CreatePassphraseSlot(_dek!, newPassphrase, newKeyfile, kdf ?? Argon2Params.Default) };
-        slots.AddRange(_file.Slots.Where(s => s.Type != KeySlots.PassphraseType));
-        ReplaceSlotsAndPersist(slots, persist);
+            var slots = new List<KeySlot> { KeySlots.CreatePassphraseSlot(_dek!, newPassphrase, newKeyfile, kdf ?? Argon2Params.Default) };
+            slots.AddRange(_file.Slots.Where(s => s.Type != KeySlots.PassphraseType));
+            ReplaceSlotsAndPersist(slots, persist);
+        }
     }
 
     public void AddBackupKeyfile(string currentPassphrase, byte[] currentKeyfile, byte[] backupKeyfile,
         Action<byte[]> persist, Argon2Params? kdf = null)
     {
-        RequireUnlocked();
-        RequireCredentials(currentPassphrase, currentKeyfile);
-        if (KeyfileCount >= KeySlots.MaxPassphraseSlots)
-            throw new InvalidOperationException($"O limite é de {KeySlots.MaxPassphraseSlots} arquivos-chave por cofre.");
-
-        var slots = new List<KeySlot>(_file.Slots)
+        lock (_gate)
         {
-            KeySlots.CreatePassphraseSlot(_dek!, currentPassphrase, backupKeyfile, kdf ?? Argon2Params.Default)
-        };
-        ReplaceSlotsAndPersist(slots, persist);
+            RequireUnlocked();
+            RequireCredentials(currentPassphrase, currentKeyfile);
+            if (KeyfileCount >= KeySlots.MaxPassphraseSlots)
+                throw new InvalidOperationException($"O limite é de {KeySlots.MaxPassphraseSlots} arquivos-chave por cofre.");
+
+            var slots = new List<KeySlot>(_file.Slots)
+            {
+                KeySlots.CreatePassphraseSlot(_dek!, currentPassphrase, backupKeyfile, kdf ?? Argon2Params.Default)
+            };
+            ReplaceSlotsAndPersist(slots, persist);
+        }
+    }
+
+    public string RotateMasterKey(string currentPassphrase, byte[] currentKeyfile, string newPassphrase, byte[] newKeyfile,
+        Action<byte[]> persist, Argon2Params? kdf = null)
+    {
+        lock (_gate)
+        {
+            RequireUnlocked();
+            PassphrasePolicy.Validate(newPassphrase);
+            RequireCredentials(currentPassphrase, currentKeyfile);
+
+            var oldDek = _dek!;
+            var oldSlots = _file.Slots;
+            var oldData = _file.Data;
+
+            _dek = SecureRandom.Bytes(32);
+            try
+            {
+                var recovery = BuildSlots(newPassphrase, newKeyfile, kdf ?? Argon2Params.Default);
+
+                persist(Save());
+
+                CryptographicOperations.ZeroMemory(oldDek);
+                return recovery;
+            }
+            catch
+            {
+                CryptographicOperations.ZeroMemory(_dek);
+                _dek = oldDek;
+                _file.Slots = oldSlots;
+                _file.Data = oldData;
+                throw;
+            }
+        }
     }
 
     public void Lock()
     {
-        if (_dek is not null)
+        lock (_gate)
         {
-            CryptographicOperations.ZeroMemory(_dek);
-            _dek = null;
-            Entries.Clear();
+            if (_dek is not null)
+            {
+                CryptographicOperations.ZeroMemory(_dek);
+                _dek = null;
+                Entries.Clear();
+            }
         }
     }
 

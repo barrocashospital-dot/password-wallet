@@ -7,6 +7,9 @@ namespace Vault.App.ViewModels;
 public partial class MainViewModel : ObservableObject, IShell
 {
     private readonly AppServices _services;
+    private readonly HashSet<string> _unconfirmed = new(StringComparer.OrdinalIgnoreCase);
+
+    public int LockCount { get; private set; }
 
     [ObservableProperty]
     private ObservableObject? _currentViewModel;
@@ -28,11 +31,27 @@ public partial class MainViewModel : ObservableObject, IShell
 
     public void ShowRecover() => Navigate(new RecoverViewModel(this, _services));
 
-    public void ShowRecoveryKey(string keyText, Action onConfirmed, string? notice = null) =>
-        Navigate(new ShowRecoveryKeyViewModel(keyText, onConfirmed, _services.Clipboard, notice));
+    public void ShowRecoveryKey(string keyText, string vaultPath, VaultSession? session, Action onConfirmed, string? notice = null) =>
+        Navigate(new ShowRecoveryKeyViewModel(keyText, vaultPath, session, () =>
+        {
+            _unconfirmed.Remove(vaultPath);
+            onConfirmed();
+        }, _services.Clipboard, notice));
 
-    public void ShowVault(VaultSession session, string vaultPath) =>
-        Navigate(new VaultViewModel(this, _services, session, vaultPath));
+    public void RecoveryKeyNotShown(string vaultPath, string? notice = null)
+    {
+        _services.Clipboard.ClearNow();
+        _unconfirmed.Add(vaultPath);
+        var warning = "O cofre foi bloqueado antes de você confirmar a chave de recuperação. Desbloqueie e gere uma nova em Segurança.";
+        ShowUnlock(vaultPath, string.IsNullOrEmpty(notice) ? warning : $"{notice} {warning}");
+    }
+
+    public void ShowVault(VaultSession session, string vaultPath)
+    {
+        var vault = new VaultViewModel(this, _services, session, vaultPath);
+        Navigate(vault);
+        if (_unconfirmed.Contains(vaultPath)) vault.OfferNewRecoveryKey();
+    }
 
     public bool OnClosing()
     {
@@ -47,12 +66,24 @@ public partial class MainViewModel : ObservableObject, IShell
 
     private void LockNow(string reason)
     {
+        LockCount++;
+
         switch (CurrentViewModel)
         {
             case VaultViewModel vault:
                 vault.ForceLock(reason);
                 break;
-            case RecoverViewModel { IsStepTwo: true }:
+
+            case ShowRecoveryKeyViewModel screen:
+                RecoveryKeyNotShown(screen.VaultPath, screen.Notice);
+                break;
+
+            case UnlockViewModel unlock:
+                unlock.ClearSecrets();
+                break;
+
+            case CreateVaultViewModel:
+            case RecoverViewModel:
                 ShowStart();
                 break;
         }

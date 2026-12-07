@@ -59,6 +59,12 @@ public partial class UnlockViewModel : ObservableObject
     [RelayCommand]
     private void Back() => _shell.ShowStart();
 
+    public void ClearSecrets()
+    {
+        Passphrase = "";
+        Error = "";
+    }
+
     [RelayCommand(CanExecute = nameof(CanUnlock))]
     private async Task UnlockAsync()
     {
@@ -75,11 +81,17 @@ public partial class UnlockViewModel : ObservableObject
             var vaultPath = VaultPath;
             var keyfilePath = KeyfilePath;
             var pass = Passphrase;
+            var locksBefore = _shell.LockCount;
 
             var session = await Task.Run(() =>
                 VaultSession.Open(VaultStorage.Load(vaultPath), pass, Keyfile.Read(keyfilePath)));
 
             Passphrase = "";
+            if (_shell.LockCount != locksBefore)
+            {
+                session.Dispose();
+                return;
+            }
             _shell.ShowVault(session, vaultPath);
         }
         catch (WrongCredentialsException)

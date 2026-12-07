@@ -10,6 +10,7 @@ namespace Vault.App.ViewModels;
 
 public partial class SecurityViewModel : ObservableObject
 {
+    private readonly IShell _shell;
     private readonly AppServices _services;
     private readonly VaultSession _session;
     private readonly string _vaultPath;
@@ -32,6 +33,9 @@ public partial class SecurityViewModel : ObservableObject
 
     [ObservableProperty]
     private bool _changeKeyfile;
+
+    [ObservableProperty]
+    private bool _alsoRotateKey;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(NewKeyfileWarning))]
@@ -61,6 +65,7 @@ public partial class SecurityViewModel : ObservableObject
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(ChangeCredentialsCommand))]
     [NotifyCanExecuteChangedFor(nameof(AddBackupCommand))]
+    [NotifyCanExecuteChangedFor(nameof(NewRecoveryKeyCommand))]
     private bool _isBusy;
 
     public string NewKeyfileWarning => SelectedNewDrive?.Warning ?? "";
@@ -83,8 +88,9 @@ public partial class SecurityViewModel : ObservableObject
         }
     }
 
-    public SecurityViewModel(AppServices services, VaultSession session, string vaultPath, Action close)
+    public SecurityViewModel(IShell shell, AppServices services, VaultSession session, string vaultPath, Action close)
     {
+        _shell = shell;
         _services = services;
         _session = session;
         _vaultPath = vaultPath;
@@ -174,6 +180,11 @@ public partial class SecurityViewModel : ObservableObject
         var changeKeyfile = ChangeKeyfile;
         var newPass = NewPassphrase;
         var newKeyfilePath = NewKeyfilePath;
+        if (AlsoRotateKey)
+        {
+            await RotateAsync(newPass, changeKeyfile ? newKeyfilePath : null);
+            return;
+        }
         var notice = await Run((current, pass) =>
         {
             void Persist(byte[] bytes) => VaultStorage.SaveAtomic(_vaultPath, bytes);
@@ -193,7 +204,8 @@ public partial class SecurityViewModel : ObservableObject
                       ? "Pronto. Da próxima vez, use a nova frase e o novo arquivo-chave."
                       : "Pronto. Da próxima vez, use a nova frase.")
                   + " A chave de recuperação continua a mesma."
-                  + (hadBackups ? " Os pendrives reserva deixaram de valer: cadastre-os de novo." : "");
+                  + (hadBackups ? " Os pendrives reserva precisam ser cadastrados de novo." : "")
+                  + " Quem tiver as credenciais antigas e uma cópia antiga do cofre ainda consegue ler o atual: para impedir, troque a chave mestra.";
         if (notice is not null) Error = notice;
     }
 
@@ -236,6 +248,61 @@ public partial class SecurityViewModel : ObservableObject
         KeyfileCount = _session.KeyfileCount;
         OnPropertyChanged(nameof(BackupWarning));
         Message = $"Pendrive reserva cadastrado em {backupPath}. Ele abre o cofre com a mesma frase.";
+    }
+
+    [RelayCommand(CanExecute = nameof(CanRun))]
+    private async Task NewRecoveryKeyAsync()
+    {
+        Error = "";
+        Message = "";
+        if (!_services.Dialogs.Confirm("Isso troca a chave mestra: a chave de recuperação antiga e os pendrives reserva deixam de valer. Continuar?"))
+            return;
+        await RotateAsync(null, null);
+    }
+
+    private async Task RotateAsync(string? newPassphrase, string? newKeyfilePath)
+    {
+        var locksBefore = _shell.LockCount;
+        var words = "";
+        var oldBackupLeft = false;
+
+        void Persist(byte[] bytes)
+        {
+            VaultStorage.SaveAtomic(_vaultPath, bytes);
+            try
+            {
+                VaultStorage.SaveAtomic(_vaultPath, bytes);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                oldBackupLeft = true;
+            }
+        }
+
+        var notice = await Run((current, pass) =>
+        {
+            void Rotate(byte[] keyfile) =>
+                words = _session.RotateMasterKey(pass, current, newPassphrase ?? pass, keyfile, Persist);
+
+            if (newKeyfilePath is not null)
+                return KeyfileWriter.CreateThenSwap(newKeyfilePath, Rotate);
+            Rotate(current);
+            return null;
+        });
+        if (words.Length == 0) return;
+
+        var warning = "Chave mestra trocada. Apague cópias antigas do cofre (inclusive na nuvem e os arquivos .nao-salvo) e o vault.keyfile.old: elas ainda abrem o conteúdo antigo.";
+        if (oldBackupLeft) warning += " Apague também o arquivo .bak.";
+        if (notice is not null) warning = $"{notice} {warning}";
+
+        Clear();
+        if (_shell.LockCount != locksBefore)
+        {
+            _shell.RecoveryKeyNotShown(_vaultPath, warning);
+            return;
+        }
+        _services.Clipboard.ClearNow();
+        _shell.ShowRecoveryKey(words, _vaultPath, null, () => _shell.ShowUnlock(_vaultPath), warning);
     }
 
     private async Task<string?> Run(Func<byte[], string, string?> work)
